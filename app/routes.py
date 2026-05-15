@@ -62,6 +62,7 @@ ORDER BY posts.created_at DESC
 def _posts_index_where(
     selected_category_id: int | None,
     search_query: str | None,
+    selected_tag_id: int | None,
 ) -> tuple[str, list[Any]]:
     """Формирует фрагмент ``WHERE`` и параметры для списка и подсчёта постов."""
     conditions: list[str] = []
@@ -76,6 +77,17 @@ def _posts_index_where(
         conditions.append('(posts.title LIKE ? OR posts.content LIKE ?)')
         params.append(like_pattern)
         params.append(like_pattern)
+
+    if selected_tag_id is not None:
+        conditions.append(
+            'EXISTS (\n'
+            '    SELECT 1\n'
+            '    FROM post_tags AS pt_filter\n'
+            '    WHERE pt_filter.post_id = posts.id\n'
+            '      AND pt_filter.tag_id = ?\n'
+            ')'
+        )
+        params.append(selected_tag_id)
 
     where_sql = ''
     if conditions:
@@ -133,6 +145,7 @@ def _rows_to_posts(rows: Sequence[Row]) -> list[dict[str, Any]]:
 def get_posts(
     selected_category_id: int | None = None,
     search_query: str | None = None,
+    selected_tag_id: int | None = None,
     *,
     limit: int | None = None,
     offset: int | None = None,
@@ -146,6 +159,8 @@ def get_posts(
     Args:
         selected_category_id: Если задан, выбираются только посты этой категории.
         search_query: Непустая подстрока для поиска в заголовке и содержимом.
+        selected_tag_id: Если задан, остаются только посты, у которых есть этот тег
+            (через ``EXISTS`` по ``post_tags``, без сужения ``GROUP_CONCAT`` тегов).
         limit: Если задан вместе с ``offset``, к запросу добавляется
             ``LIMIT ? OFFSET ?``.
         offset: Смещение для пагинации (количество пропускаемых строк).
@@ -154,7 +169,11 @@ def get_posts(
         Список строк ``sqlite3.Row`` с полями поста, именем категории и тегами.
     """
     db = get_db()
-    where_sql, params = _posts_index_where(selected_category_id, search_query)
+    where_sql, params = _posts_index_where(
+        selected_category_id,
+        search_query,
+        selected_tag_id,
+    )
 
     sql = (
         f'{_POSTS_LIST_SELECT.rstrip()}\n'
@@ -172,21 +191,27 @@ def get_posts(
 def count_posts(
     selected_category_id: int | None = None,
     search_query: str | None = None,
+    selected_tag_id: int | None = None,
 ) -> int:
     """Возвращает число постов с теми же фильтрами, что и у списка на главной.
 
-    Учитываются необязательный фильтр по ``category_id`` и поиск по подстроке
-    в ``title`` и ``content``. Теги в подсчёт не входят.
+    Учитываются необязательный фильтр по ``category_id``, поиск по подстроке
+    в ``title`` и ``content`` и необязательный фильтр по тегу (``EXISTS``).
 
     Args:
         selected_category_id: Если задан, считаются только посты этой категории.
         search_query: Непустая подстрока для условия ``LIKE`` по заголовку и тексту.
+        selected_tag_id: Если задан, считаются только посты с этим тегом.
 
     Returns:
         Количество подходящих строк в таблице ``posts``.
     """
     db = get_db()
-    where_sql, params = _posts_index_where(selected_category_id, search_query)
+    where_sql, params = _posts_index_where(
+        selected_category_id,
+        search_query,
+        selected_tag_id,
+    )
     sql = f'SELECT COUNT(*) AS cnt FROM posts\n{where_sql}'
     row = db.execute(sql, tuple(params)).fetchone()
     return int(row['cnt'])
@@ -200,9 +225,12 @@ def index() -> str | Response:
     посты выбранной категории; иначе — все посты. Некорректный идентификатор или
     отсутствующая категория приводят к ответу 404.
 
+    Параметр ``tag_id`` задаёт фильтр по тегу; при некорректном значении или
+    отсутствии тега в базе возвращается ответ 404.
+
     Параметр ``q`` задаёт поиск по заголовку и содержимому. Если ``q`` указан в
     запросе, но после ``strip()`` пустой, выполняется перенаправление на тот же
-    маршрут без ``q`` (с сохранением корректного ``category_id``).
+    маршрут без ``q`` (с сохранением корректных ``category_id`` и ``tag_id``).
 
     Параметр ``page`` задаёт номер страницы списка (по ``POSTS_PER_PAGE`` постов);
     при отсутствии используется ``1``. Некорректное значение или страница за
@@ -212,7 +240,8 @@ def index() -> str | Response:
         HTML-страница главной или перенаправление на канонический URL.
 
     Raises:
-        HTTPException: Если ``category_id`` не число или категория не найдена.
+        HTTPException: Если ``category_id`` не число или категория не найдена;
+            если ``tag_id`` не число или тег не найден.
     """
     db = get_db()
     category_raw = request.args.get('category_id')
@@ -233,15 +262,35 @@ def index() -> str | Response:
         selected_category_id = parsed_category_id
         selected_category_name = str(row['name'])
 
+    tag_raw = request.args.get('tag_id')
+    selected_tag_id: int | None = None
+    selected_tag_name: str | None = None
+
+    if tag_raw is not None:
+        try:
+            parsed_tag_id = int(tag_raw)
+        except ValueError:
+            abort(404)
+        row_tag = db.execute(
+            'SELECT id, name FROM tags WHERE id = ?',
+            (parsed_tag_id,),
+        ).fetchone()
+        if row_tag is None:
+            abort(404)
+        selected_tag_id = parsed_tag_id
+        selected_tag_name = str(row_tag['name'])
+
     search_query: str | None = None
     if 'q' in request.args:
         stripped_q = (request.args.get('q') or '').strip()
         if not stripped_q:
-            if selected_category_id is not None:
-                return redirect(
-                    url_for('main.index', category_id=selected_category_id),
-                )
-            return redirect(url_for('main.index'))
+            return redirect(
+                url_for(
+                    'main.index',
+                    category_id=selected_category_id,
+                    tag_id=selected_tag_id,
+                ),
+            )
         search_query = stripped_q
 
     page_raw = request.args.get('page')
@@ -258,6 +307,7 @@ def index() -> str | Response:
     total_posts = count_posts(
         selected_category_id=selected_category_id,
         search_query=search_query,
+        selected_tag_id=selected_tag_id,
     )
     total_pages = (
         (total_posts + POSTS_PER_PAGE - 1) // POSTS_PER_PAGE
@@ -271,6 +321,7 @@ def index() -> str | Response:
     post_rows = get_posts(
         selected_category_id=selected_category_id,
         search_query=search_query,
+        selected_tag_id=selected_tag_id,
         limit=POSTS_PER_PAGE,
         offset=offset,
     )
@@ -284,6 +335,8 @@ def index() -> str | Response:
         tags_with_counts=tags_with_counts,
         selected_category_id=selected_category_id,
         selected_category_name=selected_category_name,
+        selected_tag_id=selected_tag_id,
+        selected_tag_name=selected_tag_name,
         search_query=search_query,
         page=page,
         total_pages=total_pages,

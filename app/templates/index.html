@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Главная — Блог{% endblock %}
+{% block title %}Главная — KotenBlog{% endblock %}
 
 {% block content %}
   <div class="row g-4">
@@ -9,7 +9,7 @@
       <div class="list-group shadow-sm">
         <a
           class="list-group-item list-group-item-action d-flex justify-content-between align-items-center{% if selected_category_id is none %} active{% endif %}"
-          href="{% if search_query %}{{ url_for('main.index', q=search_query) }}{% else %}{{ url_for('main.index') }}{% endif %}"
+          href="{{ url_for('main.index', tag_id=selected_tag_id, q=search_query) }}"
           {% if selected_category_id is none %}aria-current="true"{% endif %}
         >
           <span>Все посты</span>
@@ -17,7 +17,7 @@
         {% for cat in categories_with_counts %}
           <a
             class="list-group-item list-group-item-action d-flex justify-content-between align-items-center{% if selected_category_id == cat.id %} active{% endif %}"
-            href="{% if search_query %}{{ url_for('main.index', category_id=cat.id, q=search_query) }}{% else %}{{ url_for('main.index', category_id=cat.id) }}{% endif %}"
+            href="{{ url_for('main.index', category_id=cat.id, tag_id=selected_tag_id, q=search_query) }}"
             {% if selected_category_id == cat.id %}aria-current="true"{% endif %}
           >
             <span>{{ cat.name }}</span>
@@ -30,9 +30,13 @@
       {% if tags_with_counts %}
         <div class="d-flex flex-wrap gap-2">
           {% for tag in tags_with_counts %}
-            <span class="badge text-bg-light border text-dark">
+            <a
+              class="badge text-decoration-none {% if selected_tag_id == tag.id %}text-bg-primary{% else %}text-bg-light border text-dark{% endif %}"
+              href="{{ url_for('main.index', category_id=selected_category_id, tag_id=tag.id, q=search_query) }}"
+              {% if selected_tag_id == tag.id %}aria-current="true"{% endif %}
+            >
               {{ tag.name }} {{ tag.posts_count }}
-            </span>
+            </a>
           {% endfor %}
         </div>
       {% else %}
@@ -41,7 +45,24 @@
     </aside>
 
     <div class="col-lg-9">
-      {% if search_query and selected_category_name %}
+      {% if selected_tag_name %}
+        {% if search_query and selected_category_name %}
+          <h1 class="h4 mb-3">
+            Результаты поиска в категории «{{ selected_category_name }}» с тегом «{{ selected_tag_name }}»
+            по запросу «{{ search_query }}»
+          </h1>
+        {% elif search_query %}
+          <h1 class="h4 mb-3">
+            Результаты поиска по запросу «{{ search_query }}» с тегом «{{ selected_tag_name }}»
+          </h1>
+        {% elif selected_category_name %}
+          <h1 class="mb-4">
+            Посты в категории «{{ selected_category_name }}» с тегом «{{ selected_tag_name }}»
+          </h1>
+        {% else %}
+          <h1 class="mb-4">Посты с тегом: {{ selected_tag_name }}</h1>
+        {% endif %}
+      {% elif search_query and selected_category_name %}
         <h1 class="h4 mb-3">
           Результаты поиска в категории "{{ selected_category_name }}"
           по запросу: "{{ search_query }}"
@@ -53,15 +74,18 @@
       {% elif selected_category_name %}
         <h1 class="mb-4">Посты в категории: {{ selected_category_name }}</h1>
       {% else %}
-        <h1 class="mb-3">Учебный блог на Flask</h1>
+        <h1 class="mb-3">KotenBlog: Rock, Stars n Data</h1>
         <p class="lead mb-4">
-          Список постов из базы данных SQLite.
+          Rockstars Data
         </p>
       {% endif %}
 
       <form method="get" class="row g-2 align-items-end mb-4" role="search">
         {% if selected_category_id is not none %}
           <input type="hidden" name="category_id" value="{{ selected_category_id }}">
+        {% endif %}
+        {% if selected_tag_id is not none %}
+          <input type="hidden" name="tag_id" value="{{ selected_tag_id }}">
         {% endif %}
         <div class="col-md">
           <label for="search-q" class="form-label visually-hidden">Поиск по постам</label>
@@ -77,10 +101,10 @@
         </div>
         <div class="col-auto d-flex flex-wrap gap-2">
           <button type="submit" class="btn btn-primary">Найти</button>
-          {% if search_query %}
+          {% if search_query or selected_tag_id is not none %}
             <a
               class="btn btn-outline-secondary"
-              href="{% if selected_category_id is not none %}{{ url_for('main.index', category_id=selected_category_id) }}{% else %}{{ url_for('main.index') }}{% endif %}"
+              href="{{ url_for('main.index', category_id=selected_category_id) }}"
             >Сбросить</a>
           {% endif %}
         </div>
@@ -90,6 +114,10 @@
         {% if search_query %}
           <div class="alert alert-light border" role="status">
             По вашему запросу ничего не найдено.
+          </div>
+        {% elif selected_tag_name %}
+          <div class="alert alert-light border" role="status">
+            Постов с выбранным тегом не найдено.
           </div>
         {% elif selected_category_name %}
           <div class="alert alert-light border" role="status">
@@ -157,7 +185,7 @@
                 {% else %}
                   <a
                     class="page-link"
-                    href="{{ url_for('main.index', category_id=selected_category_id, q=search_query, page=page - 1) }}"
+                    href="{{ url_for('main.index', category_id=selected_category_id, tag_id=selected_tag_id, q=search_query, page=page - 1) }}"
                   >Назад</a>
                 {% endif %}
               </li>
@@ -168,7 +196,7 @@
                   {% else %}
                     <a
                       class="page-link"
-                      href="{{ url_for('main.index', category_id=selected_category_id, q=search_query, page=page_number) }}"
+                      href="{{ url_for('main.index', category_id=selected_category_id, tag_id=selected_tag_id, q=search_query, page=page_number) }}"
                     >{{ page_number }}</a>
                   {% endif %}
                 </li>
@@ -179,7 +207,7 @@
                 {% else %}
                   <a
                     class="page-link"
-                    href="{{ url_for('main.index', category_id=selected_category_id, q=search_query, page=page + 1) }}"
+                    href="{{ url_for('main.index', category_id=selected_category_id, tag_id=selected_tag_id, q=search_query, page=page + 1) }}"
                   >Вперёд</a>
                 {% endif %}
               </li>

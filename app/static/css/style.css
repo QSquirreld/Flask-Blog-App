@@ -1,6 +1,280 @@
-/* Минимальные дополнения к Bootstrap; при необходимости расширить. */
+/* KotenBlog: мягкое оформление поверх Bootstrap 5 (только CSS). */
 
-.post-body {
-  white-space: pre-wrap;
+:root {
+  /* Палитра */
+  --kb-page-bg: #eef2f6;
+  --kb-surface: #ffffff;
+  --kb-surface-muted: #f8fafc;
+  --kb-text: #111827;
+  --kb-text-secondary: #64748b;
+  --kb-border: #d8dee9;
+  --kb-nav-from: #111827;
+  --kb-nav-to: #1e293b;
+  --kb-accent: #3b82f6;
+  --kb-accent-soft: #dbeafe;
+  --kb-accent-rgb: 59, 130, 246;
+
+  /* Согласование с Bootstrap */
+  --bs-body-bg: var(--kb-page-bg);
+  --bs-body-color: var(--kb-text);
+  --bs-secondary-color: var(--kb-text-secondary);
+  --bs-border-color: var(--kb-border);
+  --bs-primary: var(--kb-accent);
+  --bs-primary-rgb: var(--kb-accent-rgb);
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--kb-page-bg);
+  color: var(--kb-text);
+  min-height: 100vh;
+}
+
+/* Типографика: вторичный текст и подписи */
+.text-muted,
+.text-body-secondary {
+  color: var(--kb-text-secondary) !important;
+}
+
+.text-secondary {
+  color: var(--kb-text-secondary) !important;
+}
+
+/* Navbar: тёмный спокойный фон с лёгким градиентом */
+.navbar.bg-dark {
+  background: linear-gradient(
+    135deg,
+    var(--kb-nav-from) 0%,
+    var(--kb-nav-to) 100%
+  ) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.12);
+}
+
+.navbar-dark .navbar-brand {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.navbar-dark .nav-link {
+  border-radius: 0.375rem;
+  padding-left: 0.75rem !important;
+  padding-right: 0.75rem !important;
+  margin-left: 0.125rem;
+  margin-right: 0.125rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.navbar-dark .nav-link:hover,
+.navbar-dark .nav-link:focus {
+  color: #fff;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.navbar-dark .nav-link.active {
+  color: #fff !important;
+  background-color: rgba(59, 130, 246, 0.22);
+}
+
+/* Карточки постов */
+.card {
+  background-color: var(--kb-surface);
+  border: 1px solid var(--kb-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04),
+    0 4px 12px rgba(17, 24, 39, 0.06);
+  transition: box-shadow 0.2s ease, transform 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.card:hover {
+  border-color: rgba(59, 130, 246, 0.25);
+  box-shadow: 0 4px 8px rgba(17, 24, 39, 0.06),
+    0 12px 28px rgba(17, 24, 39, 0.08);
+  transform: translateY(-2px);
+}
+
+.card .link-dark {
+  color: var(--kb-text) !important;
+}
+
+.card .link-dark:hover {
+  color: var(--kb-accent) !important;
+}
+
+/* Боковая панель: list-group */
+.list-group {
+  border-radius: 0.625rem;
+  overflow: hidden;
+  border: 1px solid var(--kb-border);
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+}
+
+.list-group-item {
+  border-color: var(--kb-border);
+  color: var(--kb-text);
+  background-color: var(--kb-surface);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.list-group-item:hover {
+  background-color: var(--kb-surface-muted);
+}
+
+.list-group-item.active {
+  background-color: var(--kb-accent-soft) !important;
+  color: var(--kb-text) !important;
+  border-color: var(--kb-border) !important;
+  font-weight: 600;
+}
+
+.list-group-item.active .badge {
+  background-color: rgba(59, 130, 246, 0.2) !important;
+  color: var(--kb-text) !important;
+}
+
+/* Badges: категории и теги */
+.badge.text-bg-light.border {
+  background-color: var(--kb-surface-muted) !important;
+  color: var(--kb-text) !important;
+  border-color: var(--kb-border) !important;
+  font-weight: 500;
+}
+
+.badge.text-bg-secondary.rounded-pill {
+  background-color: #e2e8f0 !important;
+  color: var(--kb-text-secondary) !important;
+}
+
+/* Формы */
+.form-control,
+.form-select {
+  background-color: var(--kb-surface);
+  border: 1px solid var(--kb-border);
+  border-radius: 0.5rem;
+  color: var(--kb-text);
+}
+
+.form-control::placeholder {
+  color: var(--kb-text-secondary);
+  opacity: 0.85;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: rgba(var(--kb-accent-rgb), 0.45);
+  box-shadow: 0 0 0 0.2rem rgba(var(--kb-accent-rgb), 0.12);
+}
+
+.form-text {
+  color: var(--kb-text-secondary);
+}
+
+.form-label {
+  color: var(--kb-text);
+  font-weight: 500;
+}
+
+/* Кнопки: primary и outline в тон палитре */
+.btn-primary {
+  border: none;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08);
+}
+
+.btn-primary:hover {
+  box-shadow: 0 2px 6px rgba(var(--kb-accent-rgb), 0.35);
+}
+
+.btn-outline-primary {
+  border-color: rgba(var(--kb-accent-rgb), 0.45);
+}
+
+.btn-outline-primary:hover {
+  border-color: var(--kb-accent);
+}
+
+.btn-outline-secondary {
+  border-color: var(--kb-border);
+  color: var(--kb-text-secondary);
+}
+
+.btn-outline-secondary:hover {
+  background-color: var(--kb-surface-muted);
+  border-color: var(--kb-border);
+  color: var(--kb-text);
+}
+
+/* Пагинация */
+.pagination {
+  gap: 0.25rem;
+}
+
+.pagination .page-link {
+  color: var(--kb-text);
+  border-color: var(--kb-border);
+  background-color: var(--kb-surface);
+  border-radius: 0.375rem;
+}
+
+.pagination .page-link:hover {
+  background-color: var(--kb-surface-muted);
+  border-color: var(--kb-border);
+  color: var(--kb-accent);
+}
+
+.pagination .page-item.active .page-link {
+  background-color: var(--kb-accent);
+  border-color: var(--kb-accent);
+  color: #fff;
+}
+
+.pagination .page-item.disabled .page-link {
+  background-color: var(--kb-surface-muted);
+  color: var(--kb-text-secondary);
+  border-color: var(--kb-border);
+}
+
+/* Алерты на странице */
+.alert {
+  border-radius: 0.625rem;
+}
+
+.alert-light.border {
+  background-color: var(--kb-surface);
+  border-color: var(--kb-border) !important;
+  color: var(--kb-text);
+}
+
+/* Страница поста: «карточка» без изменения разметки */
+.post-detail {
+  background-color: var(--kb-surface);
+  border: 1px solid var(--kb-border);
+  border-radius: 0.75rem;
+  padding: 1.75rem 1.5rem;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04),
+    0 8px 24px rgba(17, 24, 39, 0.06);
+}
+
+.post-detail h1 {
+  color: var(--kb-text);
+}
+
+/* Текст поста: переносы строк из БД */
+.post-body {
+  white-space: pre-line;
+  line-height: 1.65;
+  color: var(--kb-text);
+}
+
+/* Форма создания/редактирования: визуальная группировка (только прямой потомок main) */
+main > form {
+  background-color: var(--kb-surface);
+  border: 1px solid var(--kb-border);
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04),
+    0 6px 18px rgba(17, 24, 39, 0.05);
+}
