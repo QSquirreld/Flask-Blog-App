@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+
+{% block title %}Главная — Блог{% endblock %}
+
+{% block content %}
+  <div class="row g-4">
+    <aside class="col-lg-3">
+      <h2 class="h6 text-muted mb-2">Категории</h2>
+      <div class="list-group shadow-sm">
+        <a
+          class="list-group-item list-group-item-action d-flex justify-content-between align-items-center{% if selected_category_id is none %} active{% endif %}"
+          href="{% if search_query %}{{ url_for('main.index', q=search_query) }}{% else %}{{ url_for('main.index') }}{% endif %}"
+          {% if selected_category_id is none %}aria-current="true"{% endif %}
+        >
+          <span>Все посты</span>
+        </a>
+        {% for cat in categories_with_counts %}
+          <a
+            class="list-group-item list-group-item-action d-flex justify-content-between align-items-center{% if selected_category_id == cat.id %} active{% endif %}"
+            href="{% if search_query %}{{ url_for('main.index', category_id=cat.id, q=search_query) }}{% else %}{{ url_for('main.index', category_id=cat.id) }}{% endif %}"
+            {% if selected_category_id == cat.id %}aria-current="true"{% endif %}
+          >
+            <span>{{ cat.name }}</span>
+            <span class="badge text-bg-secondary rounded-pill">{{ cat.posts_count }}</span>
+          </a>
+        {% endfor %}
+      </div>
+
+      <h2 class="h6 text-muted mb-2 mt-4">Теги</h2>
+      {% if tags_with_counts %}
+        <div class="d-flex flex-wrap gap-2">
+          {% for tag in tags_with_counts %}
+            <span class="badge text-bg-light border text-dark">
+              {{ tag.name }} {{ tag.posts_count }}
+            </span>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0" role="status">Тегов пока нет.</p>
+      {% endif %}
+    </aside>
+
+    <div class="col-lg-9">
+      {% if search_query and selected_category_name %}
+        <h1 class="h4 mb-3">
+          Результаты поиска в категории "{{ selected_category_name }}"
+          по запросу: "{{ search_query }}"
+        </h1>
+      {% elif search_query %}
+        <h1 class="h4 mb-3">
+          Результаты поиска по запросу: "{{ search_query }}"
+        </h1>
+      {% elif selected_category_name %}
+        <h1 class="mb-4">Посты в категории: {{ selected_category_name }}</h1>
+      {% else %}
+        <h1 class="mb-3">Учебный блог на Flask</h1>
+        <p class="lead mb-4">
+          Список постов из базы данных SQLite.
+        </p>
+      {% endif %}
+
+      <form method="get" class="row g-2 align-items-end mb-4" role="search">
+        {% if selected_category_id is not none %}
+          <input type="hidden" name="category_id" value="{{ selected_category_id }}">
+        {% endif %}
+        <div class="col-md">
+          <label for="search-q" class="form-label visually-hidden">Поиск по постам</label>
+          <input
+            type="search"
+            class="form-control"
+            id="search-q"
+            name="q"
+            value="{{ search_query or '' }}"
+            placeholder="Поиск по заголовку и тексту поста"
+            autocomplete="off"
+          >
+        </div>
+        <div class="col-auto d-flex flex-wrap gap-2">
+          <button type="submit" class="btn btn-primary">Найти</button>
+          {% if search_query %}
+            <a
+              class="btn btn-outline-secondary"
+              href="{% if selected_category_id is not none %}{{ url_for('main.index', category_id=selected_category_id) }}{% else %}{{ url_for('main.index') }}{% endif %}"
+            >Сбросить</a>
+          {% endif %}
+        </div>
+      </form>
+
+      {% if not posts %}
+        {% if search_query %}
+          <div class="alert alert-light border" role="status">
+            По вашему запросу ничего не найдено.
+          </div>
+        {% elif selected_category_name %}
+          <div class="alert alert-light border" role="status">
+            В этой категории пока нет постов.
+          </div>
+        {% else %}
+          <div class="alert alert-light border text-muted" role="status">
+            Пока нет постов. После выполнения
+            <code class="small">python init_db.py</code>
+            здесь появятся записи из тестовых данных.
+          </div>
+        {% endif %}
+      {% else %}
+        <div class="row row-cols-1 g-3">
+          {% for post in posts %}
+            <div class="col">
+              <article class="card shadow-sm h-100">
+                <div class="card-body">
+                  <h2 class="card-title h5">
+                    <a
+                      class="link-dark text-decoration-none"
+                      href="{{ url_for('main.post_detail', post_id=post.id) }}"
+                    >
+                      {{ post.title }}
+                    </a>
+                  </h2>
+                  <p class="card-text text-body-secondary">
+                    {{ post.content | truncate(220, True, '…') }}
+                  </p>
+                  <p class="mb-2">
+                    <a
+                      class="btn btn-sm btn-outline-primary"
+                      href="{{ url_for('main.post_detail', post_id=post.id) }}"
+                    >
+                      Читать полностью
+                    </a>
+                  </p>
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    {% if post.category_name %}
+                      <span class="badge text-bg-primary">{{ post.category_name }}</span>
+                    {% else %}
+                      <span class="badge text-bg-secondary">Без категории</span>
+                    {% endif %}
+                    {% for tag in post.tags %}
+                      <span class="badge text-bg-light border">{{ tag }}</span>
+                    {% endfor %}
+                  </div>
+                  <p class="card-text mb-0">
+                    <small class="text-muted">
+                      Создано: {{ post.created_at }}
+                    </small>
+                  </p>
+                </div>
+              </article>
+            </div>
+          {% endfor %}
+        </div>
+
+        {% if total_pages > 1 %}
+          <nav class="mt-4" aria-label="Навигация по страницам списка постов">
+            <ul class="pagination flex-wrap mb-0">
+              <li class="page-item{% if page == 1 %} disabled{% endif %}">
+                {% if page == 1 %}
+                  <span class="page-link">Назад</span>
+                {% else %}
+                  <a
+                    class="page-link"
+                    href="{{ url_for('main.index', category_id=selected_category_id, q=search_query, page=page - 1) }}"
+                  >Назад</a>
+                {% endif %}
+              </li>
+              {% for page_number in range(1, total_pages + 1) %}
+                <li class="page-item{% if page_number == page %} active{% endif %}"{% if page_number == page %} aria-current="page"{% endif %}>
+                  {% if page_number == page %}
+                    <span class="page-link">{{ page_number }}</span>
+                  {% else %}
+                    <a
+                      class="page-link"
+                      href="{{ url_for('main.index', category_id=selected_category_id, q=search_query, page=page_number) }}"
+                    >{{ page_number }}</a>
+                  {% endif %}
+                </li>
+              {% endfor %}
+              <li class="page-item{% if page == total_pages %} disabled{% endif %}">
+                {% if page == total_pages %}
+                  <span class="page-link">Вперёд</span>
+                {% else %}
+                  <a
+                    class="page-link"
+                    href="{{ url_for('main.index', category_id=selected_category_id, q=search_query, page=page + 1) }}"
+                  >Вперёд</a>
+                {% endif %}
+              </li>
+            </ul>
+          </nav>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
